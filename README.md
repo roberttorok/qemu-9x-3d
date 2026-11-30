@@ -80,7 +80,7 @@ Windows 98 drivers, DLLs and tests (drive E: in the VM).
 ## 2. Run the VM
 
 ```bash
-./vm.sh create              # an empty 8 GB disk, win98.qcow2 (never overwrites)
+./vm.sh create              # an empty 8 GB disk, win98.qcow2 (never overwrites); ./vm.sh create 20 for 20 GB
 ./vm.sh start Win98CD.iso   # any CD image (drive D:), or none
 ./vm.sh status
 ./vm.sh stop                # shut down Windows 98 first

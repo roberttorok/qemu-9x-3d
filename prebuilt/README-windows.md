@@ -20,7 +20,7 @@ Every command below runs in a Command Prompt (Win+R `cmd`) in that folder (`cd /
 ## 2. Run the VM
 
 ```bat
-vm.bat create               & rem an empty 8 GB disk, win98.qcow2; never overwrites an existing one
+vm.bat create               & rem an empty 8 GB disk, win98.qcow2; never overwrites. vm.bat create 20 for 20 GB
 vm.bat start Win98CD.iso    & rem any CD image, or none
 ```
 

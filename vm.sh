@@ -5,7 +5,8 @@
 #   ./vm.sh start [CD.iso] [fps_cap=N]   CD.iso is D: in Windows 98, guest.iso is E:
 #   ./vm.sh stop                         quits QEMU (shut Windows 98 down first) and the server
 #   ./vm.sh status
-#   ./vm.sh create                       a new empty disk (DISK, default win98.qcow2); never overwrites
+#   ./vm.sh create [SIZE_GB]             a new empty disk, default 8 GB, at most 127
+#                                        (DISK, default win98.qcow2); never overwrites
 #
 # fps_cap=N   frame limit for 3D games (default 60, 0 = none)
 # Optional environment variables:
@@ -247,19 +248,25 @@ status() {
   if running logs/server.pid; then echo "server: running"; else echo "server: stopped"; fi
 }
 
-# A new, empty 8 GB disk for installing Windows 98. Never overwrites one.
+# A new, empty disk for installing Windows 98, SIZE_GB (default 8). Never overwrites one.
+# At most 127 GB: Windows 98's disk driver can't address more than 128 GiB.
 create() {
+  local size=${1:-8}
+  case $size in
+    [1-9]|[1-9][0-9]|[1-9][0-9][0-9]) [ "$size" -le 127 ] ;;
+    *) false ;;
+  esac || { echo "The disk size is in GB, from 1 to 127 (Windows 98 can't use more): $0 create 8"; exit 1; }
   [ -e "$DISK" ] && { echo "$DISK already exists; not touching it. Use DISK=other.qcow2 for a new one."; exit 1; }
   local img=${OUR_QEMU%/*}/qemu-img
   [ -n "$WIN" ] && img=$img.exe
   [ -x "$img" ] || img=qemu-img
-  "$img" create -f qcow2 "$DISK" 8G
+  "$img" create -f qcow2 "$DISK" "${size}G"
 }
 
 case "$1" in
   start)  shift; start "$@" ;;
   stop)   stop ;;
   status) status ;;
-  create) create ;;
-  *)      echo "Usage: $0 start [CD.iso] [fps_cap=N] | stop | status | create"; exit 1 ;;
+  create) create "$2" ;;
+  *)      echo "Usage: $0 start [CD.iso] [fps_cap=N] | stop | status | create [SIZE_GB]"; exit 1 ;;
 esac

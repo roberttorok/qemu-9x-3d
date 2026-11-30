@@ -7,7 +7,8 @@ rem   vm.bat start [CD.iso] [fps_cap=N]   CD.iso is D: in Windows 98, guest.iso 
 rem                                       Runs until the VM window closes, then stops the server.
 rem   vm.bat stop                         kills the VM and the server (shut Windows 98 down first)
 rem   vm.bat status
-rem   vm.bat create                       a new empty 8 GB disk (DISK, default win98.qcow2); never overwrites
+rem   vm.bat create [SIZE_GB]             a new empty disk, default 8 GB, at most 127
+rem                                       (DISK, default win98.qcow2); never overwrites
 rem
 rem Optional settings, as in vm.sh. Set them first, e.g.  set MOUSE=abs
 rem   DISK=file.qcow2  QEMU_EXTRA=...  QDISPLAY=...  AUDIO=...  NOSOUND=1  MOUSE=rel  VGA=...  VOODOO=0
@@ -24,6 +25,7 @@ if not defined FPS_CAP set "FPS_CAP=60"
 
 rem cmd splits fps_cap=N at the "=", so it arrives as two arguments.
 set "ARG_CD=%~2"
+if /i "%~1"=="create" set "ARG_CD="
 if /i "%~2"=="fps_cap" set "FPS_CAP=%~3"& set "ARG_CD="
 if /i "%~3"=="fps_cap" set "FPS_CAP=%~4"
 
@@ -46,7 +48,7 @@ if /i "%~1"=="start"  goto start
 if /i "%~1"=="stop"   goto stop
 if /i "%~1"=="status" goto status
 if /i "%~1"=="create" goto create
-echo Usage: vm.bat start [CD.iso] [fps_cap=N] ^| stop ^| status ^| create
+echo Usage: vm.bat start [CD.iso] [fps_cap=N] ^| stop ^| status ^| create [SIZE_GB]
 exit /b 1
 
 
@@ -134,9 +136,18 @@ exit /b 0
 
 
 :create
+rem Size in GB, 1 to 127: Windows 98's disk driver can't address more than 128 GiB.
+set "SIZE=%~2"
+if not defined SIZE set "SIZE=8"
+echo %SIZE%| findstr /r /x "[1-9] [1-9][0-9] [1-9][0-9][0-9]" >nul || goto bad_size
+if %SIZE% gtr 127 goto bad_size
 if exist "%DISK%" echo %DISK% already exists; not touching it. Set DISK=other.qcow2 for a new one.& exit /b 1
-bin\qemu-img.exe create -f qcow2 "%DISK%" 8G
+bin\qemu-img.exe create -f qcow2 "%DISK%" %SIZE%G
 exit /b
+
+:bad_size
+echo The disk size is in GB, from 1 to 127 (Windows 98 can't use more): vm.bat create 8
+exit /b 1
 
 
 rem Sets QPID; succeeds if logs\qemu.pid names a running QEMU.
