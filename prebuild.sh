@@ -127,9 +127,7 @@ if [ $HOST = windows ]; then
 else
   strip -o "$B/bin/sglrenderer" "$SERVER_BUILD"
   cp vm.sh "$B/"
-  mkdir -p "$B/tools"
-  cp tools/vmctl.py "$B/tools/"
-  chmod 755 "$B/vm.sh" "$B/bin/"* "$B/tools/vmctl.py" 2> /dev/null || true
+  chmod 755 "$B/vm.sh" "$B/bin/"* 2> /dev/null || true
   chmod 644 "$B/bin/pc-bios/"*
   BINS=("$B/bin/qemu-system-x86_64" "$B/bin/qemu-img" "$B/bin/sglrenderer")
 fi

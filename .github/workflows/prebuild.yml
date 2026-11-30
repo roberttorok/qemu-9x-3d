@@ -1,0 +1,100 @@
+# Builds the release ZIPs with prebuild.sh on Linux and Windows.
+#
+#   - Run by hand (Actions tab -> prebuild -> Run workflow): the ZIPs are kept as the run's artifacts.
+#   - Push a tag vX.Y.Z that matches the VERSION file: the same, plus a draft GitHub Release with the
+#     ZIPs attached (check it, then press Publish).
+name: prebuild
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+env:
+  REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+
+jobs:
+  linux:
+    # The Linux ZIP runs on the distribution it was built on (prebuilt/README-linux.md says so).
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build tools (README.md 1.1)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git make patch curl unzip xz-utils xorriso gcc g++ \
+            gcc-mingw-w64-i686 g++-mingw-w64-i686 binutils-mingw-w64-i686 mingw-w64-i686-dev libsdl2-dev libepoxy-dev \
+            ninja-build pkg-config python3-venv libglib2.0-dev libpixman-1-dev libgtk-3-dev libgbm-dev libdrm-dev \
+            libslirp-dev libpulse-dev libpipewire-0.3-dev libasound2-dev zlib1g-dev
+          sudo update-alternatives --set i686-w64-mingw32-gcc /usr/bin/i686-w64-mingw32-gcc-win32
+          sudo update-alternatives --set i686-w64-mingw32-g++ /usr/bin/i686-w64-mingw32-g++-win32
+
+      - name: Sources and drivers (README.md 1.2)
+        run: ./tools/fetch-sources.sh
+
+      - name: prebuild.sh
+        run: ./prebuild.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/*.zip
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      # The runner's git would check the scripts and patches out with CRLF line ends.
+      - name: No CRLF checkout
+        shell: pwsh
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+
+      - name: MSYS2 UCRT64 and build tools (README.md 1.1)
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git make patch diffutils unzip curl xz xorriso
+            mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-glib2 mingw-w64-ucrt-x86_64-pixman mingw-w64-ucrt-x86_64-SDL2 mingw-w64-ucrt-x86_64-libepoxy
+            mingw-w64-i686-gcc mingw-w64-i686-binutils
+
+      - name: Sources and drivers (README.md 1.2)
+        run: ./tools/fetch-sources.sh
+
+      - name: prebuild.sh
+        run: ./prebuild.sh
+
+      # The source ZIP is the same from either host: the Linux job's is the one we keep.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*-windows-x64.zip
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l dist
+          gh release create "$GITHUB_REF_NAME" dist/*.zip --repo "$GITHUB_REPOSITORY" \
+            --draft --title "$GITHUB_REF_NAME" --generate-notes
