@@ -63,7 +63,7 @@ access. Keep the Win98 CD in D:, Windows needs it.
    driver by itself. When it asks to restart, say Yes (two or three times in all).
 4. At the end a box says "Windows 98 is now set up for QEMU … Restart now?" → **Yes**.
 
-After that restart: 1024x768 True Color, and the mouse follows the host pointer without grabbing it.
+After that restart: 1024x768 True Color, and a working mouse (click in the window to grab it, Ctrl+Alt+G releases it).
 
 ### 3.3 Check 3D, back up
 
@@ -90,8 +90,9 @@ Shut down Windows 98 and copy the disk: `copy win98.qcow2 win98-clean.qcow2`.
    game's own DLLs are kept as `.sgb`).
 3. Start the game from its own folder or shortcut, and pick its 3dfx/Glide or OpenGL renderer.
 
-3D shooters need a grabbed mouse for precise aiming: `set MOUSE=rel` before `vm.bat start`. Click in the window to
-grab the mouse, Ctrl+Alt+G releases it. `vm.bat start game.iso fps_cap=0` removes the 60 fps limit.
+The mouse is captured on click (Ctrl+Alt+G releases it), which 3D shooters need. `set MOUSE=abs` before
+`vm.bat start` gives a free pointer instead, for the desktop and menu games. `vm.bat start game.iso fps_cap=0` removes
+the 60 fps limit.
 
 Logs: `logs\qemu.log`, `logs\server.log`.
 

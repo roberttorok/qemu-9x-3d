@@ -9,7 +9,7 @@ rem   vm.bat stop                         kills the VM and the server (shut Wind
 rem   vm.bat status
 rem   vm.bat create                       a new empty 8 GB disk (DISK, default win98.qcow2); never overwrites
 rem
-rem Optional settings, as in vm.sh. Set them first, e.g.  set MOUSE=rel
+rem Optional settings, as in vm.sh. Set them first, e.g.  set MOUSE=abs
 rem   DISK=file.qcow2  QEMU_EXTRA=...  QDISPLAY=...  AUDIO=...  NOSOUND=1  MOUSE=rel  VGA=...  VOODOO=0
 rem Logs: logs\qemu.log, logs\server.log
 setlocal EnableExtensions
@@ -55,7 +55,7 @@ echo %FPS_CAP%| findstr /r /x "[0-9][0-9]*" >nul || goto bad_fps
 if %FPS_CAP% gtr 1000 goto bad_fps
 if not exist "%DISK%" echo No VM disk at %DISK% ("vm.bat create" makes one)& exit /b 1
 call :qemu_running && echo The VM is already running.&& exit /b 1
-if not defined MOUSE set "MOUSE=abs"
+if not defined MOUSE set "MOUSE=rel"
 set "VMPORT="
 if /i "%MOUSE%"=="abs" set "VMPORT=on"
 if /i "%MOUSE%"=="rel" set "VMPORT=off"
@@ -96,6 +96,7 @@ rem installed in Windows 98 expect their cards in those slots. See vm.sh for the
   -drive if=none,id=helper,media=cdrom,readonly=on,format=raw,file=guest.iso ^
   -device ide-cd,bus=ide.1,unit=1,drive=helper ^
   -vga %VGA% -device "%SHMDEV%" -display %QDISPLAY% %SOUND% -nic none ^
+  -qmp tcp:127.0.0.1:4445,server=on,wait=off ^
   -pidfile logs\qemu.pid %QEMU_EXTRA% >logs\qemu.log 2>&1 <nul
 set "RC=%ERRORLEVEL%"
 taskkill /f /im %SERVER_EXE% >nul 2>&1
