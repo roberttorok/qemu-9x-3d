@@ -14,9 +14,9 @@
 /build-98-linux/
 /guest.iso
 
-# Release ZIPs and downloads of prebuild.sh
+# Release ZIPs and downloads of release.sh
 /dist/
-/.prebuild-cache/
+/.release-cache/
 
 # The VM: disks, CD images, logs
 *.qcow2

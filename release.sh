@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# prebuild.sh: the release ZIPs for the host it runs on. Run it where you run make: on Linux any
+# release.sh: the release ZIPs for the host it runs on. Run it where you run make: on Linux any
 # terminal, on Windows the MSYS2 UCRT64 terminal. It builds first (make), then writes to dist/:
 #
 #   9x-3d-for-qemu-VERSION-windows-x64.zip   or  9x-3d-for-qemu-VERSION-linux-x64.zip
@@ -31,9 +31,9 @@ DRIVER_ZIPS="vmdisp9x-1.2025.0.119b-driver-2d.zip qemouse.zip $PATCHER9X_IMA"
 # The firmware our VM loads (vm.sh: -machine pc, -vga std or cirrus, no network card).
 FIRMWARE="bios-256k.bin vgabios-stdvga.bin vgabios-cirrus.bin kvmvapic.bin linuxboot_dma.bin multiboot_dma.bin"
 DIST=dist
-CACHE=.prebuild-cache
+CACHE=.release-cache
 
-die() { echo "prebuild.sh: $*" >&2; exit 1; }
+die() { echo "release.sh: $*" >&2; exit 1; }
 step() { echo; echo "== $*"; }
 
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "VERSION must look like 1.2.3, not '$VERSION'"
@@ -296,7 +296,7 @@ git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' 
   mkdir -p "$S/$NAME/$(dirname "$f")"
   cp -p "$f" "$S/$NAME/$f"
 done
-for f in prebuild.sh Makefile vm.sh VERSION LICENSE patches/qemu/qemu-all.patch patches/openglide/openglide-win98.patch \
+for f in release.sh Makefile vm.sh VERSION LICENSE patches/qemu/qemu-all.patch patches/openglide/openglide-win98.patch \
          prebuilt/vm.bat guest/install98.c; do
   [ -f "$S/$NAME/$f" ] || die "$f is missing from the source ZIP: is it ignored by .gitignore?"
 done
@@ -321,7 +321,7 @@ done
 cat > "$S/SOURCES.txt" <<EOF
 $NAME $VERSION: the source code of the release ZIPs.
 
-$NAME/                                     this repository (Makefile, vm.sh, prebuild.sh, guest programs, patches)
+$NAME/                                     this repository (Makefile, vm.sh, release.sh, guest programs, patches)
 upstream/qemu-$QEMU_VER.tar.xz                  QEMU $QEMU_VER release tarball; our changes: $NAME/patches/qemu/
 upstream/sharedgl-$SGL_COMMIT.tar.gz
                                            SharedGL as built (branch windows-support of

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """mkzip.py OUT.zip DIR: zip DIR (as the ZIP's top folder, named like DIR) into OUT.zip.
 
-Used by prebuild.sh. Files are sorted and get a fixed date, so the same input gives the same ZIP;
+Used by release.sh. Files are sorted and get a fixed date, so the same input gives the same ZIP;
 Unix permissions (executable bits) are kept for the Linux ZIP.
 """
 import os

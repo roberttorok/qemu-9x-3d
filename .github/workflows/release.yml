@@ -1,9 +1,9 @@
-# Builds the release ZIPs with prebuild.sh on Linux and Windows.
+# Builds the release ZIPs with release.sh on Linux and Windows.
 #
-#   - Run by hand (Actions tab -> prebuild -> Run workflow): the ZIPs are kept as the run's artifacts.
+#   - Run by hand (Actions tab -> release -> Run workflow): the ZIPs are kept as the run's artifacts.
 #   - Push a tag vX.Y.Z that matches the VERSION file: the same, plus a draft GitHub Release with the
 #     ZIPs attached (check it, then press Publish).
-name: prebuild
+name: release
 
 on:
   workflow_dispatch:
@@ -33,8 +33,8 @@ jobs:
       - name: Sources and drivers (README.md 1.2)
         run: ./tools/fetch-sources.sh
 
-      - name: prebuild.sh
-        run: ./prebuild.sh
+      - name: release.sh
+        run: ./release.sh
 
       - uses: actions/upload-artifact@v4
         with:
@@ -79,8 +79,8 @@ jobs:
       - name: Sources and drivers (README.md 1.2)
         run: ./tools/fetch-sources.sh
 
-      - name: prebuild.sh
-        run: ./prebuild.sh
+      - name: release.sh
+        run: ./release.sh
 
       # The source ZIP is the same from either host: the Linux job's is the one we keep.
       - uses: actions/upload-artifact@v4
@@ -89,7 +89,8 @@ jobs:
           path: dist/*-windows-x64.zip
           if-no-files-found: error
 
-  release:
+  # Only for a tag: the draft GitHub Release with the ZIPs of both jobs.
+  publish:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [linux, windows]
     runs-on: ubuntu-latest

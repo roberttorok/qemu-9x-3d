@@ -49,7 +49,7 @@ if [ -n "$WIN" ]; then
 else
   OUR_QEMU=qemu-11.0.1/build-linux/qemu-system-x86_64
   SERVER_DEFAULT=sharedgl/build-linux/sglrenderer
-  # The prebuilt ZIP (prebuild.sh) has QEMU, its firmware and the server in bin/, and the
+  # The prebuilt ZIP (release.sh) has QEMU, its firmware and the server in bin/, and the
   # libraries they need that a distribution may lack or have in another version in bin/lib.
   if [ -x bin/qemu-system-x86_64 ]; then
     PREBUILT=1

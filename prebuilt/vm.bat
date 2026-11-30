@@ -1,6 +1,6 @@
 @echo off
 rem Starts the Windows 98 VM and its SharedGL server: the Windows launcher of the prebuilt ZIP
-rem (prebuild.sh). Plain cmd, nothing to install. A source checkout uses vm.sh instead; keep the
+rem (release.sh). Plain cmd, nothing to install. A source checkout uses vm.sh instead; keep the
 rem QEMU options here the same as there.
 rem
 rem   vm.bat start [CD.iso] [fps_cap=N]   CD.iso is D: in Windows 98, guest.iso is E:.
