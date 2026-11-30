@@ -191,7 +191,9 @@ cp qemu-11.0.1/COPYING.LIB "$L/QEMU-COPYING.LIB-LGPL-2.1.txt"
 cp qemu-11.0.1/LICENSE "$L/QEMU-LICENSE.txt"
 cp sharedgl/LICENSE "$L/SharedGL-MIT.txt"
 cp openglide/LICENSE "$L/OpenGLide-LGPL-2.1.txt"
-cp guest/qemouse/license.md "$L/QEMouse-GPL-2.0.txt"
+# The released qemouse.zip has no license file: take it from the source tarball (also shipped below).
+[ -f "$CACHE/qemouse-$QEMOUSE_TAG.tar.gz" ] || curl -fL -o "$CACHE/qemouse-$QEMOUSE_TAG.tar.gz" "$QEMOUSE_URL"
+tar xzOf "$CACHE/qemouse-$QEMOUSE_TAG.tar.gz" "qemouse-${QEMOUSE_TAG#v}/license.md" > "$L/QEMouse-GPL-2.0.txt"
 cp guest/vmdisp9x/license.txt "$L/vmdisp9x-MIT.txt"
 cp LICENSE "$L/$NAME-MIT.txt"
 {
