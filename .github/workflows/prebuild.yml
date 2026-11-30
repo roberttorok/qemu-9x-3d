@@ -66,6 +66,16 @@ jobs:
             mingw-w64-ucrt-x86_64-glib2 mingw-w64-ucrt-x86_64-pixman mingw-w64-ucrt-x86_64-SDL2 mingw-w64-ucrt-x86_64-libepoxy
             mingw-w64-i686-gcc mingw-w64-i686-binutils
 
+      # setup-msys2 installs the newest packages. From mingw-w64 r757 on, winpthread (linked into
+      # glide2x/3x.dll) imports GetTickCount64, GetHandleInformation and Windows 7 functions that
+      # Windows 98 lacks: keep the 32-bit runtime at r598, the last one known to work.
+      - name: Pin the 32-bit mingw-w64 runtime to r598
+        run: |
+          v=14.0.0.r598.ge3d18511f-1
+          pacman -U --noconfirm $(for p in crt headers winpthreads libwinpthread; do
+            echo "https://repo.msys2.org/mingw/mingw32/mingw-w64-i686-$p-$v-any.pkg.tar.zst"; done)
+          pacman -Q | grep -E '^mingw-w64-i686-(crt|headers|winpthreads|libwinpthread) '
+
       - name: Sources and drivers (README.md 1.2)
         run: ./tools/fetch-sources.sh
 
