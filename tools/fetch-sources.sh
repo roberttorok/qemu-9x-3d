@@ -20,6 +20,9 @@ fi
 [ -f vmdisp9x-1.2025.0.119b-driver-2d.zip ] ||
   curl -fL -O https://github.com/JHRobotics/vmdisp9x/releases/download/v1.2025.0.119/vmdisp9x-1.2025.0.119b-driver-2d.zip
 [ -f qemouse.zip ] || curl -fL -O https://github.com/qemus/qemouse/releases/download/v1.03/qemouse.zip
+# The patcher9x boot floppy (README.md step 3.1): it goes into the prebuilt ZIPs as it is.
+[ -f patcher9x-0.9.91-boot.ima ] ||
+  curl -fL -O https://github.com/JHRobotics/patcher9x/releases/download/v0.9.91/patcher9x-0.9.91-boot.ima
 sha256sum -c guest/drivers.sha256
 unzip -oq vmdisp9x-1.2025.0.119b-driver-2d.zip -d guest/vmdisp9x
 unzip -oq qemouse.zip -d guest/qemouse

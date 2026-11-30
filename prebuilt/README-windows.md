@@ -11,9 +11,8 @@ Hobby project, no warranty. Keep backups of your VM disk.
 1. **Hypervisor:** Win+R `optionalfeatures` → tick **Windows Hypervisor Platform** → OK → restart.
    (QEMU uses it as its accelerator, WHPX. It can live next to Hyper-V, WSL2 and VirtualBox 6+.)
 2. **Folder:** unpack this ZIP to a short path without spaces or commas, e.g. `D:\98`.
-3. **Files**, into that folder: your Windows 98 SE CD image as `Win98CD.iso`, and the patcher9x boot floppy
-   [patcher9x-0.9.91-boot.ima](https://github.com/JHRobotics/patcher9x/releases/download/v0.9.91/patcher9x-0.9.91-boot.ima)
-   (lets Windows 98 install on modern CPUs, used in step 3.1).
+3. **Your CD**, into that folder: your Windows 98 SE CD image as `Win98CD.iso`. Everything else is in this ZIP,
+   including the patcher9x boot floppy `patcher9x-0.9.91-boot.ima` (lets Windows 98 install on modern CPUs, step 3.1).
 
 Every command below runs in a Command Prompt (Win+R `cmd`) in that folder (`cd /d D:\98`).
 
