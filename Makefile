@@ -198,34 +198,42 @@ glide: check-cc32 check-openglide $(CD)/glide2x.dll $(CD)/glide3x.dll
 
 # glide3x.dll: the same OpenGlide plus grglide3.cpp, which translates the Glide 3 functions that
 # changed (vertex layouts, log2 LODs, grGet, ...). Glide3x.def exports the unchanged ones directly.
-$(CD)/glide3x.dll: $(GLIDE_OBJ) $(OBJ)/glide/grglide3.o $(OBJ)/w98compat.o $(OGL)/Glide3x.def
+$(CD)/glide3x.dll: $(GLIDE_OBJ) $(OBJ)/glide/grglide3.o $(OBJ)/w98compat.o $(OBJ)/w98new.o $(OGL)/Glide3x.def
 	mkdir -p $(@D)
-	$(CXX32) -shared -s -o $@ $(GLIDE_OBJ) $(OBJ)/glide/grglide3.o $(OBJ)/w98compat.o $(OGL)/Glide3x.def -static -lopengl32 -lgdi32 -luser32 -lwinmm
+	$(CXX32) -shared -s -o $@ $(GLIDE_OBJ) $(OBJ)/glide/grglide3.o $(OBJ)/w98compat.o $(OBJ)/w98new.o $(OGL)/Glide3x.def -static -lopengl32 -lgdi32 -luser32 -lwinmm
 
 # Glide2x.def gives the decorated names (_grGlideInit@0) that games import.
 # Linked against MSYS2's opengl32 import library: the names are the same, and at run time
 # Windows finds SharedGL's opengl32.dll next to the game first. check-imports makes sure
 # that DLL has everything this one needs.
-# -static: the C++ runtime and its thread library go inside, since Windows 98 has neither DLL.
-$(CD)/glide2x.dll: $(GLIDE_OBJ) $(OBJ)/w98compat.o $(OGL)/Glide2x.def
+# w98new.o supplies new and delete, so no part of the C++ runtime (or the winpthreads it
+# needs) is linked in. -static: what is left of libgcc goes inside.
+$(CD)/glide2x.dll: $(GLIDE_OBJ) $(OBJ)/w98compat.o $(OBJ)/w98new.o $(OGL)/Glide2x.def
 	mkdir -p $(@D)
-	$(CXX32) -shared -s -o $@ $(GLIDE_OBJ) $(OBJ)/w98compat.o $(OGL)/Glide2x.def -static -lopengl32 -lgdi32 -luser32 -lwinmm
+	$(CXX32) -shared -s -o $@ $(GLIDE_OBJ) $(OBJ)/w98compat.o $(OBJ)/w98new.o $(OGL)/Glide2x.def -static -lopengl32 -lgdi32 -luser32 -lwinmm
 
 $(OBJ)/w98compat.o: guest/w98compat.c
 	mkdir -p $(@D)
 	$(CC32) $(CFLAGS98) -c $< -o $@
 
+$(OBJ)/w98new.o: guest/w98new.cpp
+	mkdir -p $(@D)
+	$(CXX32) $(GLIDE_CXXFLAGS) -c $< -o $@
+
 # C_USE_SDL stays undefined: platform/windows is the Win32 code. HAVE_MMX stays undefined:
 # the C paths are used, and the GCC MMX paths have known bugs.
+# OpenGlide uses no exceptions, RTTI, STL or threads: without them it needs only new and
+# delete from the C++ runtime (see guest/w98new.cpp).
+GLIDE_CXXFLAGS := $(W98FLAGS) -std=gnu++11 -fno-exceptions -fno-rtti
 $(OBJ)/glide/%.o: $(OGL)/%.cpp $(wildcard $(OGL)/*.h)
 	mkdir -p $(@D)
-	$(CXX32) $(W98FLAGS) -std=gnu++11 -w -fpermissive -DWIN32 -D__WIN32__ -I$(OGL) -I$(OGL)/platform/windows -c $< -o $@
+	$(CXX32) $(GLIDE_CXXFLAGS) -w -fpermissive -DWIN32 -D__WIN32__ -I$(OGL) -I$(OGL)/platform/windows -c $< -o $@
 
 # Windows refuses to load a program whose imports are missing, with no useful message.
 # So: every function glide2x.dll takes from opengl32.dll must exist in SharedGL's; and no
 # Windows 98 file may need a DLL Windows 98 lacks, or a function only later Windows has.
 W98_DLLS := kernel32.dll user32.dll gdi32.dll advapi32.dll msvcrt.dll winmm.dll opengl32.dll ntoskrnl.exe hal.dll
-W98_LACKS := IsProcessorFeaturePresent AddVectoredExceptionHandler RemoveVectoredExceptionHandler              GetModuleHandleExA GetModuleHandleExW InitializeCriticalSectionAndSpinCount              SetupDiGetClassDevsA SetupDiGetClassDevsW GetTickCount64 FlsAlloc InterlockedCompareExchange64
+W98_LACKS := IsProcessorFeaturePresent AddVectoredExceptionHandler RemoveVectoredExceptionHandler              GetModuleHandleExA GetModuleHandleExW InitializeCriticalSectionAndSpinCount              SetupDiGetClassDevsA SetupDiGetClassDevsW GetTickCount64 FlsAlloc InterlockedCompareExchange64              GetProcessGroupAffinity GetThreadGroupAffinity
 
 check-imports: $(CD)/glide2x.dll $(CD)/glide3x.dll $(CD)/opengl32.dll $(CD)/sgl98.sys $(CD)/INSTALL.EXE $(CD)/SGLDIAG.EXE $(CD)/GLIDETST.EXE $(CD)/GLIDE3TS.EXE $(CD)/SGLGEARS.EXE $(CD)/CLOCKTST.EXE $(CD)/SETUP/FINISH.EXE
 	@for f in $^; do 	  $(OBJDUMP) -p $$f | awk '/DLL Name:/{print tolower($$3)}' | while read d; do 	    case " $(W98_DLLS) " in *" $$d "*) ;; *) echo "$$f needs $$d, which Windows 98 doesn't have"; exit 1;; esac; 	  done || exit 1; 	  for fn in $(W98_LACKS); do 	    if $(OBJDUMP) -p $$f | grep -qw "$$fn"; then echo "$$f imports $$fn, which Windows 98 doesn't have"; exit 1; fi; 	  done; 	done
