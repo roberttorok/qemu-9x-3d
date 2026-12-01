@@ -11,8 +11,8 @@ Hobby project, no warranty. Keep backups of your VM disk.
 1. **Hypervisor:** Win+R `optionalfeatures` → tick **Windows Hypervisor Platform** → OK → restart.
    (QEMU uses it as its accelerator, WHPX. It can live next to Hyper-V, WSL2 and VirtualBox 6+.)
 2. **Folder:** unpack this ZIP to a short path without spaces or commas, e.g. `D:\98`.
-3. **Your CD**, into that folder: your Windows 98 SE CD image as `Win98CD.iso`. Everything else is in this ZIP,
-   including the patcher9x boot floppy `patcher9x-0.9.91-boot.ima` (lets Windows 98 install on modern CPUs, step 3.1).
+3. **Your CD**, into that folder: your Windows 98 SE CD image as `Win98CD.iso`. The patcher9x boot floppy (lets
+   Windows 98 install on modern CPUs, step 3.1) is downloaded by `vm.bat patcher9x` when you need it.
 
 Every command below runs in a Command Prompt (Win+R `cmd`) in that folder (`cd /d D:\98`).
 
@@ -37,12 +37,11 @@ first time.
 
 ### 3.1 patcher9x (at Setup's first restart)
 
-Close the VM window as the PC restarts, then start the VM with the patcher9x floppy in A: and a boot menu:
+Close the VM window as the PC restarts, then start the VM with the patcher9x floppy in A: and a boot menu (the
+first time this downloads the floppy, `patcher9x-0.9.91-boot.ima`, from patcher9x's GitHub release):
 
 ```bat
-set "QEMU_EXTRA=-boot menu=on,splash-time=6000 -drive if=floppy,format=raw,file=patcher9x-0.9.91-boot.ima"
-vm.bat start Win98CD.iso
-set QEMU_EXTRA=
+vm.bat patcher9x Win98CD.iso
 ```
 
 Press **Esc** at "Press ESC for boot menu", choose **Floppy**. At `A:\>` run `patch9x -auto C:\WINDOWS\SYSTEM`.

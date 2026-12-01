@@ -9,6 +9,9 @@ rem   vm.bat stop                         kills the VM and the server (shut Wind
 rem   vm.bat status
 rem   vm.bat create [SIZE_GB]             a new empty disk, default 8 GB, at most 127
 rem                                       (DISK, default win98.qcow2); never overwrites
+rem   vm.bat patcher9x [CD.iso] [fps_cap=N]
+rem                                       start with the patcher9x boot floppy in A: and a boot menu
+rem                                       (README step 3.1); downloads the floppy the first time
 rem
 rem Optional settings, as in vm.sh. Set them first, e.g.  set MOUSE=abs
 rem   DISK=file.qcow2  QEMU_EXTRA=...  QDISPLAY=...  AUDIO=...  NOSOUND=1  MOUSE=rel  VGA=...  VOODOO=0
@@ -48,7 +51,36 @@ if /i "%~1"=="start"  goto start
 if /i "%~1"=="stop"   goto stop
 if /i "%~1"=="status" goto status
 if /i "%~1"=="create" goto create
-echo Usage: vm.bat start [CD.iso] [fps_cap=N] ^| stop ^| status ^| create [SIZE_GB]
+if /i "%~1"=="patcher9x" goto patcher9x
+echo Usage: vm.bat start [CD.iso] [fps_cap=N] ^| patcher9x [CD.iso] [fps_cap=N] ^| stop ^| status ^| create [SIZE_GB]
+exit /b 1
+
+
+rem patcher9x's boot floppy (FreeDOS + patcher9x): Windows 98 Setup needs it on modern CPUs.
+rem Downloaded here, not shipped in the ZIP: Chrome flags a ZIP with it as dangerous.
+:patcher9x
+set "P9X=patcher9x-0.9.91-boot.ima"
+set "P9X_URL=https://github.com/JHRobotics/patcher9x/releases/download/v0.9.91/%P9X%"
+set "P9X_SHA256=ca4fddeb6ad44f63f42f50c668b5e9e1587f9686b21d5a68c3beac1f5781ed03"
+if exist "%P9X%" goto p9x_ready
+echo Downloading %P9X%
+del "%P9X%.part" 2>nul
+"%SystemRoot%\System32\curl.exe" -fL -o "%P9X%.part" "%P9X_URL%" || goto p9x_download_failed
+"%SystemRoot%\System32\certutil.exe" -hashfile "%P9X%.part" SHA256 | "%SystemRoot%\System32\findstr.exe" /x /i "%P9X_SHA256%" >nul || goto p9x_bad_sum
+move /y "%P9X%.part" "%P9X%" >nul
+:p9x_ready
+set "QEMU_EXTRA=-boot menu=on,splash-time=6000 -drive if=floppy,format=raw,file=%P9X% %QEMU_EXTRA%"
+echo In the VM: press Esc for the boot menu, choose Floppy, and at A:\^> run: patch9x -auto C:\WINDOWS\SYSTEM
+goto start
+
+:p9x_download_failed
+del "%P9X%.part" 2>nul
+echo Download failed: put %P9X_URL% in this folder yourself
+exit /b 1
+
+:p9x_bad_sum
+del "%P9X%.part" 2>nul
+echo The downloaded %P9X% has the wrong checksum; not using it
 exit /b 1
 
 

@@ -7,6 +7,9 @@
 #   ./vm.sh status
 #   ./vm.sh create [SIZE_GB]             a new empty disk, default 8 GB, at most 127
 #                                        (DISK, default win98.qcow2); never overwrites
+#   ./vm.sh patcher9x [CD.iso] [fps_cap=N]
+#                                        start with the patcher9x boot floppy in A: and a boot menu
+#                                        (README.md step 3.1); downloads the floppy the first time
 #
 # fps_cap=N   frame limit for 3D games (default 60, 0 = none)
 # Optional environment variables:
@@ -263,10 +266,33 @@ create() {
   "$img" create -f qcow2 "$DISK" "${size}G"
 }
 
+# patcher9x's boot floppy (FreeDOS + patcher9x): Windows 98 Setup needs it on modern CPUs.
+# Downloaded here, not shipped in the prebuilt ZIPs: Chrome flags a ZIP with it as dangerous.
+PATCHER9X_IMA=patcher9x-0.9.91-boot.ima
+PATCHER9X_URL=https://github.com/JHRobotics/patcher9x/releases/download/v0.9.91/$PATCHER9X_IMA
+PATCHER9X_SHA256=ca4fddeb6ad44f63f42f50c668b5e9e1587f9686b21d5a68c3beac1f5781ed03
+
+fetch_patcher9x() {
+  [ -f "$PATCHER9X_IMA" ] && return 0
+  echo "Downloading $PATCHER9X_IMA"
+  if command -v curl > /dev/null; then curl -fL -o "$PATCHER9X_IMA.part" "$PATCHER9X_URL"
+  else wget -O "$PATCHER9X_IMA.part" "$PATCHER9X_URL"
+  fi || { rm -f "$PATCHER9X_IMA.part"; echo "Download failed: put $PATCHER9X_URL in this folder yourself"; exit 1; }
+  if [ "$(sha256sum < "$PATCHER9X_IMA.part" | cut -d' ' -f1)" != "$PATCHER9X_SHA256" ]; then
+    rm -f "$PATCHER9X_IMA.part"; echo "The downloaded $PATCHER9X_IMA has the wrong checksum; not using it"; exit 1
+  fi
+  mv "$PATCHER9X_IMA.part" "$PATCHER9X_IMA"
+}
+
 case "$1" in
   start)  shift; start "$@" ;;
+  patcher9x)
+    shift; fetch_patcher9x
+    QEMU_EXTRA="-boot menu=on,splash-time=6000 -drive if=floppy,format=raw,file=$PATCHER9X_IMA $QEMU_EXTRA"
+    start "$@"
+    echo 'Press Esc for the boot menu, choose Floppy, and at A:\> run: patch9x -auto C:\WINDOWS\SYSTEM' ;;
   stop)   stop ;;
   status) status ;;
   create) create "$2" ;;
-  *)      echo "Usage: $0 start [CD.iso] [fps_cap=N] | stop | status | create [SIZE_GB]"; exit 1 ;;
+  *)      echo "Usage: $0 start [CD.iso] [fps_cap=N] | patcher9x [CD.iso] [fps_cap=N] | stop | status | create [SIZE_GB]"; exit 1 ;;
 esac

@@ -22,12 +22,8 @@ QEMU_VER=11.0.1
 OPENGLIDE_BASE=ad9a3dd
 QEMOUSE_TAG=v1.03
 QEMOUSE_URL=https://github.com/qemus/qemouse/archive/refs/tags/$QEMOUSE_TAG.tar.gz
-PATCHER9X_TAG=v0.9.91
-PATCHER9X_URL=https://github.com/JHRobotics/patcher9x/archive/refs/tags/$PATCHER9X_TAG.tar.gz
-# patcher9x's released boot floppy (FreeDOS 1.4 + patcher9x): goes into the binary ZIPs as it is.
-PATCHER9X_IMA=patcher9x-${PATCHER9X_TAG#v}-boot.ima
-# The released guest drivers and the boot floppy (README.md step 1.2; checked by guest/drivers.sha256).
-DRIVER_ZIPS="vmdisp9x-1.2025.0.119b-driver-2d.zip qemouse.zip $PATCHER9X_IMA"
+# The released guest drivers (README.md step 1.2; checked by guest/drivers.sha256).
+DRIVER_ZIPS="vmdisp9x-1.2025.0.119b-driver-2d.zip qemouse.zip"
 # The firmware our VM loads (vm.sh: -machine pc, -vga std or cirrus, no network card).
 FIRMWARE="bios-256k.bin vgabios-stdvga.bin vgabios-cirrus.bin kvmvapic.bin linuxboot_dma.bin multiboot_dma.bin"
 DIST=dist
@@ -122,9 +118,6 @@ for f in $FIRMWARE; do cp "$QEMU_DATA/$f" "$B/bin/pc-bios/"; done
 strip -o "$B/bin/qemu-system-x86_64$EXE" "$QEMU_BUILD/qemu-system-x86_64$EXE"
 strip -o "$B/bin/qemu-img$EXE" "$QEMU_BUILD/qemu-img$EXE"
 cp guest.iso "$B/"
-# Windows 98 Setup needs it on modern CPUs (README step 3.1): in the ZIP, so nothing is downloaded.
-[ -f "$PATCHER9X_IMA" ] || die "$PATCHER9X_IMA is missing: download it (README.md step 1.2)"
-cp "$PATCHER9X_IMA" "$B/"
 if [ $HOST = windows ]; then
   # vm.bat starts the server under its own name (so it never stops another SharedGL server).
   strip -o "$B/bin/sgl98server.exe" "$SERVER_BUILD"
@@ -202,8 +195,6 @@ cp openglide/LICENSE "$L/OpenGLide-LGPL-2.1.txt"
 [ -f "$CACHE/qemouse-$QEMOUSE_TAG.tar.gz" ] || curl -fL -o "$CACHE/qemouse-$QEMOUSE_TAG.tar.gz" "$QEMOUSE_URL"
 tar xzOf "$CACHE/qemouse-$QEMOUSE_TAG.tar.gz" "qemouse-${QEMOUSE_TAG#v}/license.md" > "$L/QEMouse-GPL-2.0.txt"
 cp guest/vmdisp9x/license.txt "$L/vmdisp9x-MIT.txt"
-[ -f "$CACHE/patcher9x-$PATCHER9X_TAG.tar.gz" ] || curl -fL -o "$CACHE/patcher9x-$PATCHER9X_TAG.tar.gz" "$PATCHER9X_URL"
-tar xzOf "$CACHE/patcher9x-$PATCHER9X_TAG.tar.gz" "patcher9x-${PATCHER9X_TAG#v}/LICENSE" > "$L/patcher9x-MIT.txt"
 cp LICENSE "$L/$NAME-MIT.txt"
 {
   echo "$NAME $VERSION ($HOST x64): third-party libraries in this ZIP"
@@ -214,12 +205,6 @@ cp LICENSE "$L/$NAME-MIT.txt"
   echo "  OpenGLide $OPENGLIDE_BASE with our patch (in guest.iso)   LGPL-2.1   https://github.com/voyageur/openglide"
   echo "  QEMouse ${QEMOUSE_TAG#v} (in guest.iso)   GPL-2.0   https://github.com/qemus/qemouse"
   echo "  vmdisp9x 1.2025.0.119b (in guest.iso)   MIT   https://github.com/JHRobotics/vmdisp9x"
-  echo
-  echo "$PATCHER9X_IMA: patcher9x's released boot floppy, unchanged (its source is in $SRC_NAME.zip):"
-  echo "  patcher9x ${PATCHER9X_TAG#v} (PATCH9X.EXE)   MIT   https://github.com/JHRobotics/patcher9x"
-  echo "  FreeDOS 1.4 (KERNEL.SYS, COMMAND.COM and the other DOS programs)   GPL-2.0 and others   https://www.freedos.org"
-  echo "    source: the FreeDOS 1.4 release, https://www.freedos.org/download/ (each program's package has its source)"
-  echo "  Its EXTRA folder and CWSDPMI: see the license and readme files on the floppy (EXTRA.TXT, CWSDPMI.TXT)."
   echo "  Firmware in bin/pc-bios (SeaBIOS, SeaVGABIOS, QEMU's option ROMs): built from the sources in the QEMU tarball"
   echo "  (roms/), see QEMU's LICENSE and pc-bios/README there."
   echo
@@ -311,8 +296,6 @@ git -C sharedgl archive --format=tar.gz --prefix=sharedgl/ -o "$PWD/$S/upstream/
 git -C openglide archive --format=tar.gz --prefix=openglide/ -o "$PWD/$S/upstream/openglide-$OPENGLIDE_BASE.tar.gz" "$OPENGLIDE_BASE"
 [ -f "$CACHE/qemouse-$QEMOUSE_TAG.tar.gz" ] || curl -fL -o "$CACHE/qemouse-$QEMOUSE_TAG.tar.gz" "$QEMOUSE_URL"
 cp "$CACHE/qemouse-$QEMOUSE_TAG.tar.gz" "$S/upstream/"
-[ -f "$CACHE/patcher9x-$PATCHER9X_TAG.tar.gz" ] || curl -fL -o "$CACHE/patcher9x-$PATCHER9X_TAG.tar.gz" "$PATCHER9X_URL"
-cp "$CACHE/patcher9x-$PATCHER9X_TAG.tar.gz" "$S/upstream/"
 for z in $DRIVER_ZIPS; do
   [ -f "$z" ] || die "$z is missing: download it (README.md step 1.2)"
   cp "$z" "$S/upstream/"
@@ -331,10 +314,6 @@ upstream/qemouse-$QEMOUSE_TAG.tar.gz               QEMouse ${QEMOUSE_TAG#v} sour
 upstream/qemouse.zip                           QEMouse ${QEMOUSE_TAG#v} released driver (goes on guest.iso unmodified)
 upstream/vmdisp9x-1.2025.0.119b-driver-2d.zip  vmdisp9x released 2D driver (goes on guest.iso unmodified;
                                            source: https://github.com/JHRobotics/vmdisp9x, tag v1.2025.0.119)
-upstream/patcher9x-$PATCHER9X_TAG.tar.gz             patcher9x ${PATCHER9X_TAG#v} source
-upstream/$PATCHER9X_IMA           patcher9x's released boot floppy (in the binary ZIPs unmodified;
-                                           its FreeDOS 1.4 programs: source in the FreeDOS 1.4 release,
-                                           https://www.freedos.org/download/)
 
 To build: put the upstream sources where README.md step 1.2 puts them, instead of downloading and cloning:
 

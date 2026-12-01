@@ -18,8 +18,8 @@ Hobby project, no warranty. Keep backups of your VM disk.
 
 3. **KVM:** your user needs access to `/dev/kvm` (`ls -l /dev/kvm`; on Ubuntu `sudo usermod -aG kvm $USER`, then log
    in again). Virtualization must be on in the BIOS.
-4. **Your CD**, into this folder: your Windows 98 SE CD image as `Win98CD.iso`. Everything else is in this ZIP,
-   including the patcher9x boot floppy `patcher9x-0.9.91-boot.ima` (lets Windows 98 install on modern CPUs, step 3.1).
+4. **Your CD**, into this folder: your Windows 98 SE CD image as `Win98CD.iso`. The patcher9x boot floppy (lets
+   Windows 98 install on modern CPUs, step 3.1) is downloaded by `./vm.sh patcher9x` when you need it.
 
 The steps below are numbered as in the full README of the source code; step 1 (building) is already done.
 

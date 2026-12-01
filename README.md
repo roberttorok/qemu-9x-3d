@@ -61,9 +61,6 @@ curl -L -O https://github.com/qemus/qemouse/releases/download/v1.03/qemouse.zip
 sha256sum -c guest/drivers.sha256
 unzip -o vmdisp9x-1.2025.0.119b-driver-2d.zip -d guest/vmdisp9x
 unzip -o qemouse.zip -d guest/qemouse
-
-# patcher9x boot floppy: Windows 98 Setup needs it on modern CPUs (step 3.1)
-curl -L -O https://github.com/JHRobotics/patcher9x/releases/download/v0.9.91/patcher9x-0.9.91-boot.ima
 ```
 
 On Windows, `tar`'s "Cannot create symlink" errors are harmless. Use MSYS2's own `git`, not Git for Windows.
@@ -95,10 +92,11 @@ Setup, let it partition and format, and continue until Setup restarts the PC the
 
 ### 3.1 patcher9x
 
-At that first restart, stop the VM and start it with the patcher9x floppy:
+At that first restart, stop the VM and start it with the patcher9x boot floppy in A: and a boot menu (the first
+time this downloads the floppy, `patcher9x-0.9.91-boot.ima`, from patcher9x's GitHub release):
 
 ```bash
-QEMU_EXTRA="-boot menu=on,splash-time=6000 -drive if=floppy,format=raw,file=patcher9x-0.9.91-boot.ima" ./vm.sh start Win98CD.iso
+./vm.sh patcher9x Win98CD.iso
 ```
 
 Press **Esc** for the boot menu, choose **Floppy**, and at `A:\>` run `patch9x -auto C:\WINDOWS\SYSTEM`. Then
