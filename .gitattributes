@@ -1,0 +1,5 @@
+# LF everywhere, whatever core.autocrlf says, so a Windows clone builds like CI. The patches
+# must match the LF sources fetch-sources.sh clones (git apply rejects CRLF ones).
+* text=auto eol=lf
+# Committed with CRLF on purpose: keep it byte for byte.
+guest/setup/SETUP98.REG -text

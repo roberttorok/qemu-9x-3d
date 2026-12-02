@@ -111,6 +111,7 @@ check-qemu:
 	@test -f qemu-11.0.1/configure || { echo "QEMU's source is missing. Do the download step for QEMU in README.md."; exit 1; }
 	@grep -q bar64 qemu-11.0.1/hw/misc/ivshmem-win.c 2>/dev/null || { echo "QEMU isn't patched with this repository's patch. Do the patch step for QEMU in README.md."; exit 1; }
 	@grep -q ivshmem-win qemu-11.0.1/hw/misc/meson.build && grep -q QEMU_CLOCK_VIRTUAL qemu-11.0.1/hw/dma/i8257.c || { echo "QEMU's patch is only partly applied. Extract the QEMU tarball again and do the patch step in README.md."; exit 1; }
+	@test "$$(grep -c '^type_init' qemu-11.0.1/hw/misc/ivshmem-win.c)" = 1 || { echo "QEMU's patch was applied more than once (ivshmem-win.c is doubled). Extract the QEMU tarball again and do the patch step in README.md once."; exit 1; }
 
 check-sharedgl:
 	@test -d $(SGL)/src || { echo "SharedGL's source is missing. Do the clone step for SharedGL in README.md."; exit 1; }

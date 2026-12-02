@@ -1,4 +1,4 @@
---- a/hw/misc/ivshmem-win.c
+--- /dev/null
 +++ b/hw/misc/ivshmem-win.c
 @@ -0,0 +1,259 @@
 +/*
