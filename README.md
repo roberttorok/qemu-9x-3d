@@ -10,6 +10,9 @@ OpenGL game ---------------------------------> opengl32.dll (SharedGL) -> shared
 
 Hobby project, no warranty. Keep backups of your VM disk.
 
+Game support is hit and miss. I have only tested a handful of games, so a game may run badly, show
+glitches or not start at all. Nothing here is guaranteed to work.
+
 ## 1. Build
 
 All commands run in a bash terminal in this folder (on Windows: **MSYS2 UCRT64**).

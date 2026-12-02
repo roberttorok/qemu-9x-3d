@@ -6,6 +6,9 @@ the Windows 98 SE CD and its product key.
 
 Hobby project, no warranty. Keep backups of your VM disk.
 
+Game support is hit and miss. I have only tested a handful of games, so a game may run badly, show
+glitches or not start at all. Nothing here is guaranteed to work.
+
 ## Before you start
 
 1. **Distribution.** Built on **@DISTRO@**. It runs on that release; on others the libraries below may have

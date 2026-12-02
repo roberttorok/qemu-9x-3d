@@ -6,6 +6,9 @@ to install apart from one Windows feature. You bring the Windows 98 SE CD and it
 
 Hobby project, no warranty. Keep backups of your VM disk.
 
+Game support is hit and miss. I have only tested a handful of games, so a game may run badly, show
+glitches or not start at all. Nothing here is guaranteed to work.
+
 ## 1. Before you start
 
 1. **Hypervisor:** Win+R `optionalfeatures` → tick **Windows Hypervisor Platform** → OK → restart.
