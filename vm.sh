@@ -123,6 +123,55 @@ stop_server() {
   rm -f logs/server.pid
 }
 
+# Servers on our shared memory that logs/server.pid doesn't know: started from another copy of
+# this folder, or left behind when Windows 98 was shut down from inside. Two servers on one
+# shared memory split the guest's commands between their GL contexts, and textures in one
+# context come out white in the other. Servers of other VMs (another SHM name) are left alone.
+other_servers() {
+  local p
+  if [ -n "$WIN" ]; then
+    # tasklist doesn't show command lines; the Windows XP VM's server is sglrenderer.exe too.
+    powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='sglrenderer.exe'\" |
+      Where-Object { \$_.CommandLine -like '*-s $SHM' -or \$_.CommandLine -like '*-s \"$SHM\"' } |
+      ForEach-Object { \$_.ProcessId }" 2> /dev/null | tr -dc '0-9\n'
+  else
+    for p in $(pgrep -x sglrenderer); do
+      tr '\0' ' ' < "/proc/$p/cmdline" 2> /dev/null | grep -qE -- "-s $SHM ?\$" && echo "$p"
+    done
+  fi
+}
+
+# Linux: a QEMU of another folder that still has our shared memory mapped, i.e. a running VM.
+other_vm_running() {
+  [ -z "$WIN" ] || return 1
+  local p
+  for p in $(pgrep -f qemu-system); do
+    grep -q "/dev/shm/$SHM\$" "/proc/$p/maps" 2> /dev/null && return 0
+  done
+  return 1
+}
+
+stop_other_servers() {
+  local p i pids
+  pids=$(other_servers)
+  [ -n "$pids" ] || return 0
+  for p in $pids; do
+    if [ -n "$WIN" ]; then
+      echo "Stopping a SharedGL server left running on $SHM (PID $p)"
+      taskkill //f //pid "$p" > /dev/null 2>&1
+    else
+      echo "Stopping a SharedGL server left running on $SHM (PID $p, from $(readlink "/proc/$p/cwd" 2> /dev/null))"
+      kill "$p" 2> /dev/null
+    fi
+  done
+  [ -n "$WIN" ] && return 0
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    pids=$(other_servers); [ -n "$pids" ] || return 0
+    sleep 0.2
+  done
+  kill -9 $pids 2> /dev/null
+}
+
 start_server() {
   if [ -n "$WIN" ]; then
     # The server is a UCRT64 program and needs that environment's DLLs.
@@ -160,8 +209,13 @@ start() {
   [ -x "$SERVER" ] || { echo "The SharedGL server isn't built: $SERVER (README.md step 1)"; exit 1; }
   if running logs/qemu.pid; then echo "The VM is already running."; exit 1; fi
 
+  if other_vm_running; then
+    echo "Another VM is running on the shared memory $SHM (started from another folder?): stop it first"; exit 1
+  fi
+
   # Always start a fresh server: an old one would still hold the last VM's state.
   stop_server
+  stop_other_servers
   start_server
   if ! running logs/server.pid; then echo "The SharedGL server didn't start, see logs/server.log"; cat logs/server.log; exit 1; fi
 
@@ -223,7 +277,30 @@ start() {
     stop_server
     exit 1
   fi
+  start_watcher
   echo "VM started. Windows needs about a minute to reach the desktop."
+}
+
+# When the VM ends (Windows 98 shut down, window closed, QEMU crashed) nothing would stop the
+# server: a detached "vm.sh _watch" waits for this QEMU to exit, then stops this server.
+start_watcher() {
+  local qpid spid
+  qpid=$(pid_of logs/qemu.pid); spid=$(pid_of logs/server.pid)
+  [ -n "$qpid" ] && [ -n "$spid" ] || return 0
+  if [ -z "$WIN" ]; then setsid "$0" _watch "$qpid" "$spid" > /dev/null 2>&1 < /dev/null &
+  else nohup "$0" _watch "$qpid" "$spid" > /dev/null 2>&1 < /dev/null &
+  fi
+  disown
+}
+
+watch() {
+  local qpid=$1 spid=$2
+  # QEMU removes logs/qemu.pid when it exits; a later start puts another PID in it.
+  while [ "$(pid_of logs/qemu.pid)" = "$qpid" ] && running logs/qemu.pid; do sleep 2; done
+  # Only the server this start made: a later start has replaced it with its own.
+  if [ "$(pid_of logs/server.pid)" = "$spid" ]; then
+    stop_server
+  fi
 }
 
 # Tell QEMU to quit through its QMP socket (-qmp below), with bash's /dev/tcp: no other tools needed.
@@ -244,6 +321,7 @@ stop() {
   fi
   rm -f logs/qemu.pid
   stop_server
+  other_vm_running || stop_other_servers
 }
 
 status() {
@@ -294,5 +372,6 @@ case "$1" in
   stop)   stop ;;
   status) status ;;
   create) create "$2" ;;
+  _watch) watch "$2" "$3" ;;   # internal, see start_watcher
   *)      echo "Usage: $0 start [CD.iso] [fps_cap=N] | patcher9x [CD.iso] [fps_cap=N] | stop | status | create [SIZE_GB]"; exit 1 ;;
 esac
