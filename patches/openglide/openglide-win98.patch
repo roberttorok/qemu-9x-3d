@@ -2166,10 +2166,10 @@ index 2e110ba..272d3dc 100644
  }
  
 diff --git a/grguLfb.cpp b/grguLfb.cpp
-index 1458432..d29a441 100644
+index 1458432..c18e718 100644
 --- a/grguLfb.cpp
 +++ b/grguLfb.cpp
-@@ -19,6 +19,103 @@
+@@ -19,6 +19,108 @@
  #define BLUE_SCREEN     (0x07FF)
  
  //*************************************************
@@ -2185,6 +2185,11 @@ index 1458432..d29a441 100644
 +static GrBuffer_t LfbSnapshotBuffer = (GrBuffer_t)-1;
 +// an interlaced video is being written, see grLfbUnlock
 +static bool LfbInterlaced = false;
++// The memory the current write lock handed out: DstBuffer, or SrcBuffer when a read
++// lock of the same buffer was open too. On a Voodoo both locks give the same frame
++// buffer memory, and games write through either pointer (FIFA 99 demo: it locks the
++// front buffer for reading, then for writing, and draws its video through the first).
++static FxU16 *LfbWritePtr = NULL;
 +
 +// Reads the colour buffer into dst as 565 pixels, laid out for the given origin.
 +static void ReadFrameBuffer565( GrBuffer_t dwBuffer, GrOriginLocation_t dwOrigin, FxU16 *dst )
@@ -2273,7 +2278,7 @@ index 1458432..d29a441 100644
  FX_ENTRY FxBool FX_CALL
  grLfbLock( GrLock_t dwType, 
             GrBuffer_t dwBuffer, 
-@@ -32,6 +129,7 @@ grLfbLock( GrLock_t dwType,
+@@ -32,6 +134,7 @@ grLfbLock( GrLock_t dwType,
  #endif
  
      RenderDrawTriangles( );
@@ -2281,10 +2286,11 @@ index 1458432..d29a441 100644
  
      if ( dwType & 1 )
      {
-@@ -41,92 +139,56 @@ grLfbLock( GrLock_t dwType,
+@@ -41,92 +144,83 @@ grLfbLock( GrLock_t dwType,
          Glide.DstBuffer.WriteMode       = dwWriteMode;
          Glide.DstBuffer.PixelPipeline   = bPixelPipeline;
  
+-        lfbInfo->lfbPtr = Glide.DstBuffer.Address;
 +        // On a Voodoo the frame buffer is memory: what a game reads through this
 +        // pointer is the picture, and transitions and video players do read it (to
 +        // fade or blend it, or to double lines). So fill the buffer with the picture,
@@ -2314,11 +2320,24 @@ index 1458432..d29a441 100644
 +        }
 +        LfbSnapshotSerial = OGLDrawSerial;
 +        LfbSnapshotBuffer = dwBuffer;
-+        memcpy( Glide.DstBuffer.Address, LfbSnapshot, Glide.WindowTotalPixels * sizeof( FxU16 ) );
++        if ( Glide.SrcBuffer.Lock && Glide.SrcBuffer.Buffer == dwBuffer &&
++             SrcBufferOrigin == GR_ORIGIN_UPPER_LEFT )
++        {
++            // A read lock of this buffer is open: share its memory, which holds the
++            // picture and whatever the game already wrote through it.
++            LfbWritePtr = Glide.SrcBuffer.Address;
++        }
++        else
++        {
++            LfbWritePtr = Glide.DstBuffer.Address;
++            memcpy( LfbWritePtr, LfbSnapshot, Glide.WindowTotalPixels * sizeof( FxU16 ) );
++        }
 +
-         lfbInfo->lfbPtr = Glide.DstBuffer.Address;
++        lfbInfo->lfbPtr = LfbWritePtr;
      }
-     else
+-    else
++    else if ( Glide.DstBuffer.Lock && Glide.DstBuffer.Buffer == dwBuffer &&
++              dwOrigin == GR_ORIGIN_UPPER_LEFT )
      {
 -        FxU32 j;
 -
@@ -2333,8 +2352,22 @@ index 1458432..d29a441 100644
 -                      OpenGL.WindowWidth, OpenGL.WindowHeight,
 -                      GL_BGRA, GL_UNSIGNED_BYTE,
 -                      (void *)OpenGL.tmpBuf );
--
++        // A write lock of this buffer is open: reading it gives the same memory,
++        // with what the game has written so far. SrcBuffer's own memory is not
++        // filled, so it must not be taken for a fresh read later.
++        SrcBufferSerial                 = ~0u;
++        SrcBufferOrigin                 = dwOrigin;
++        Glide.SrcBuffer.Lock            = true;
++        Glide.SrcBuffer.Type            = dwType;
++        Glide.SrcBuffer.Buffer          = dwBuffer;
++        Glide.SrcBuffer.WriteMode       = dwWriteMode;
++        Glide.SrcBuffer.PixelPipeline   = bPixelPipeline;
+ 
 -        if ( dwOrigin == GR_ORIGIN_UPPER_LEFT )
++        lfbInfo->lfbPtr = LfbWritePtr;
++    }
++    else
++    {
 +        if ( dwOrigin == GR_ORIGIN_UPPER_LEFT && LfbSnapshotSerial == OGLDrawSerial &&
 +             LfbSnapshotBuffer == dwBuffer && LfbSnapshotPixels == Glide.WindowTotalPixels )
          {
@@ -2411,7 +2444,7 @@ index 1458432..d29a441 100644
          Glide.SrcBuffer.WriteMode       = dwWriteMode;
          Glide.SrcBuffer.PixelPipeline   = bPixelPipeline;
  
-@@ -154,6 +216,9 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
+@@ -154,6 +248,9 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
              return FXFALSE;
          }
  
@@ -2421,20 +2454,26 @@ index 1458432..d29a441 100644
          FxU32 ii,
              x,
              y,
-@@ -164,7 +229,7 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
+@@ -164,7 +261,7 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
  
          for ( ii = 0, x = 0, y = 0; ii < Glide.WindowTotalPixels; ii++ )
          {
 -            if ( Glide.DstBuffer.Address[ ii ] != BLUE_SCREEN )
-+            if ( Glide.DstBuffer.Address[ ii ] != LfbSnapshot[ ii ] )
++            if ( LfbWritePtr[ ii ] != LfbSnapshot[ ii ] )
              {
                  if ( x > maxx ) maxx = x;
                  if ( y > maxy ) maxy = y;
-@@ -175,9 +240,10 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
-                 ( Glide.DstBuffer.Address[ ii ] & 0x001F ) << 19 |  // B
-                 ( Glide.DstBuffer.Address[ ii ] & 0x07E0 ) << 5  |  // G
-                 ( Glide.DstBuffer.Address[ ii ] >> 8 );             // R
+@@ -172,12 +269,13 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
+                 if ( y < miny ) miny = y;
+ 
+                 OpenGL.tmpBuf[ ii ] = 0x0    |                      // A
+-                ( Glide.DstBuffer.Address[ ii ] & 0x001F ) << 19 |  // B
+-                ( Glide.DstBuffer.Address[ ii ] & 0x07E0 ) << 5  |  // G
+-                ( Glide.DstBuffer.Address[ ii ] >> 8 );             // R
 -                Glide.DstBuffer.Address[ ii ] = BLUE_SCREEN;
++                ( LfbWritePtr[ ii ] & 0x001F ) << 19 |  // B
++                ( LfbWritePtr[ ii ] & 0x07E0 ) << 5  |  // G
++                ( LfbWritePtr[ ii ] >> 8 );             // R
              } else
 +            {
                  OpenGL.tmpBuf[ ii ] = 0xFFFFFFFF;
@@ -2442,7 +2481,7 @@ index 1458432..d29a441 100644
  
              x++;
              if ( x == Glide.WindowWidth )
-@@ -187,6 +253,67 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
+@@ -187,6 +285,67 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
              }
          }
  
@@ -2486,7 +2525,7 @@ index 1458432..d29a441 100644
 +            {
 +                for ( r = 0; r + 1 < Glide.WindowHeight; r += 2 )
 +                {
-+                    FxU16 *dfrom = Glide.DstBuffer.Address + r * Glide.WindowWidth;
++                    FxU16 *dfrom = LfbWritePtr + r * Glide.WindowWidth;
 +                    FxU16 *dto   = dfrom + Glide.WindowWidth;
 +                    FxU16 *was   = LfbSnapshot + ( r + 1 ) * Glide.WindowWidth;
 +                    FxU32 *to    = OpenGL.tmpBuf + ( r + 1 ) * Glide.WindowWidth;
@@ -2510,7 +2549,7 @@ index 1458432..d29a441 100644
          if ( maxx >= minx )
          {
              maxx++; maxy++;
-@@ -212,8 +339,8 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
+@@ -212,8 +371,8 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
                  GL_UNSIGNED_BYTE, OpenGL.tmpBuf + ( miny * Glide.WindowWidth ) );
  
              glTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );
@@ -2521,7 +2560,7 @@ index 1458432..d29a441 100644
  
              glBegin( GL_QUADS );
                  glColor3f( 1.0f, 1.0f, 1.0f );
-@@ -232,11 +359,21 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
+@@ -232,11 +391,21 @@ grLfbUnlock( GrLock_t dwType, GrBuffer_t dwBuffer )
              glEnd( );
  
              glPopAttrib( );
@@ -2533,7 +2572,7 @@ index 1458432..d29a441 100644
 +            // Not with the pixel pipeline: its scissor may have clipped the drawing.
 +            if ( !Glide.DstBuffer.PixelPipeline )
 +            {
-+                memcpy( LfbSnapshot, Glide.DstBuffer.Address, Glide.WindowTotalPixels * sizeof( FxU16 ) );
++                memcpy( LfbSnapshot, LfbWritePtr, Glide.WindowTotalPixels * sizeof( FxU16 ) );
 +                LfbSnapshotSerial = OGLDrawSerial;
 +                LfbSnapshotBuffer = Glide.DstBuffer.Buffer;
 +            }
@@ -2545,7 +2584,7 @@ index 1458432..d29a441 100644
              }
          }
  
-@@ -360,6 +497,9 @@ grLfbWriteRegion( GrBuffer_t dst_buffer,
+@@ -360,6 +529,9 @@ grLfbWriteRegion( GrBuffer_t dst_buffer,
          dst_buffer, dst_x, dst_y, src_format, src_width, src_height, src_stride );
  #endif
  
