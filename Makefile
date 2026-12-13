@@ -302,6 +302,7 @@ $(CD)/SGLGEARS.EXE: guest/sglgears.c
 # ---- The CD image ----
 
 # QEMouse: absolute mouse driver for Windows 98 (QEMU vmport), the release unpacked in README.md step 1.2.
+# Not installed by SETUP.BAT (it sets up Windows' own PS/2 driver): only for MOUSE=abs, see internals.md.
 qemouse:
 	@test -f guest/qemouse/qemouse.drv || { echo "QEMouse is missing: download and unpack qemouse.zip into guest/qemouse (README.md step 1.2)."; exit 1; }
 	mkdir -p $(CD)/QEMOUSE
@@ -324,6 +325,7 @@ cd: opengl32 glide check-imports driver programs qemouse vmdisp
 	$(CRLF) guest/setup/SETUP.BAT > $(CD)/SETUP.BAT
 	mkdir -p $(CD)/SETUP
 	$(CRLF) guest/setup/SETUP98.REG > $(CD)/SETUP/SETUP98.REG
+	$(CRLF) guest/setup/PS2MOUSE.INF > $(CD)/SETUP/PS2MOUSE.INF
 	sed '/^[Cc]opy[Ff]iles *=/d' guest/vmdisp9x/vmdisp9x.inf | $(CRLF) > $(CD)/SETUP/VMDISP9X.INF
 	$(SGLINF) $(W98K)/sgl98.inf | sed '/^[Cc]opy[Ff]iles *=/d' | $(CRLF) > $(CD)/SETUP/SGL98.INF
 	$(MKISO) -J -r -V SGL98 -o guest.iso $(CD)

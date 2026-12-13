@@ -19,8 +19,9 @@
 #   QDISPLAY=...          QEMU -display option (default sdl,gl=on; Linux with MOUSE=abs gtk,gl=on,grab-on-hover=on)
 #   AUDIO=pa              QEMU sound backend (default sdl; pa = PulseAudio/PipeWire on Linux)
 #   NOSOUND=1             no sound card
-#   MOUSE=abs             absolute mouse via QEMouse: the pointer moves freely in and out of the window, no grab
-#                         (desktop, menu games); 3D shooters can't aim with it. Default rel: relative PS/2 mouse
+#   MOUSE=abs             absolute mouse via QEMouse (install it first, internals.md): the pointer moves freely
+#                         in and out of the window, no grab (desktop, menu games); 3D shooters can't aim with it.
+#                         Default rel: relative PS/2 mouse (Windows' own driver)
 #                         that the window grabs (click in it; Ctrl+Alt+G releases it). On Linux rel uses the SDL
 #                         window (GTK can't grab on Wayland), abs the GTK one.
 #   VGA=cirrus            the Cirrus card instead of QEMU's standard VGA (don't: restarts hang)
@@ -235,7 +236,7 @@ start() {
   # installed in Windows 98 expect their cards in those slots.
   # -cpu pentium2: a CPU Windows 98 knows; the Windows 98 files are compiled for it.
   # -vga std: QEMU's standard VGA with the vmdisp9x driver. Not Cirrus: restarts hang.
-  # MOUSE=rel (default): vmport=off, QEMouse works as a plain PS/2 mouse (games that read mouse
+  # MOUSE=rel (default): vmport=off, a plain PS/2 mouse for Windows' own driver (games that read mouse
   # movement need that). MOUSE=abs: vmport=on, absolute mouse through the QEMouse driver.  -qmp: used by stop.
   # MSYS2_ARG_CONV_EXCL: MSYS2 must not turn QEMU's arguments into Windows paths.
   # setsid (Linux): the VM keeps running after this terminal is closed.

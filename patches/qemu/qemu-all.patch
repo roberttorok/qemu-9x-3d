@@ -649,50 +649,133 @@
  #include "hw/core/irq.h"
  #include "hw/core/sysbus.h"
  #include "hw/input/ps2.h"
-@@ -855,6 +856,30 @@
+@@ -698,6 +699,7 @@
+     /* IMPS/2 and IMEX send 4 bytes, PS2 sends 3 bytes */
+     const int needed = s->mouse_type ? 4 : 3;
+     unsigned int b;
++    uint8_t buttons;
+     int dx1, dy1, dz1, dw1;
+ 
+     if (PS2_QUEUE_SIZE - ps2->queue.count < needed) {
+@@ -708,18 +710,25 @@
+     dy1 = s->mouse_dy;
+     dz1 = s->mouse_dz;
+     dw1 = s->mouse_dw;
+-    /* XXX: increase range to 8 bits ? */
+-    if (dx1 > 127) {
+-        dx1 = 127;
+-    } else if (dx1 < -127) {
+-        dx1 = -127;
+-    }
+-    if (dy1 > 127) {
+-        dy1 = 127;
+-    } else if (dy1 < -127) {
+-        dy1 = -127;
+-    }
+-    b = 0x08 | ((dx1 < 0) << 4) | ((dy1 < 0) << 5) | (s->mouse_buttons & 0x07);
++    /*
++     * A packet holds 9-bit deltas (the sign is in the first byte), so up to
++     * 255 each way, as on a real mouse: fewer packets for a fast move.
++     */
++    if (dx1 > 255) {
++        dx1 = 255;
++    } else if (dx1 < -255) {
++        dx1 = -255;
++    }
++    if (dy1 > 255) {
++        dy1 = 255;
++    } else if (dy1 < -255) {
++        dy1 = -255;
++    }
++    /* a button pressed and released while this packet waited still clicks */
++    buttons = s->mouse_buttons | s->pressed_buttons;
++    s->pressed_buttons = 0;
++    s->last_packet_buttons = buttons;
++    b = 0x08 | ((dx1 < 0) << 4) | ((dy1 < 0) << 5) | (buttons & 0x07);
+     ps2_queue_noirq(ps2, b);
+     ps2_queue_noirq(ps2, dx1 & 0xff);
+     ps2_queue_noirq(ps2, dy1 & 0xff);
+@@ -769,7 +778,7 @@
+                 dz1 = -7;
+             }
+ 
+-            b = (dz1 & 0x0f) | ((s->mouse_buttons & 0x18) << 1);
++            b = (dz1 & 0x0f) | ((buttons & 0x18) << 1);
+             s->mouse_dz -= dz1;
+         }
+         ps2_queue_noirq(ps2, b);
+@@ -819,6 +828,7 @@
+         btn = evt->u.btn.data;
+         if (btn->down) {
+             s->mouse_buttons |= bmap[btn->button];
++            s->pressed_buttons |= bmap[btn->button];
+             if (btn->button == INPUT_BUTTON_WHEEL_UP) {
+                 s->mouse_dz--;
+             } else if (btn->button == INPUT_BUTTON_WHEEL_DOWN) {
+@@ -855,13 +865,43 @@
      }
      if (!(s->mouse_status & MOUSE_STATUS_REMOTE)) {
          /*
-+         * A real mouse sends at most mouse_sample_rate packets per second;
-+         * movement in between adds up in mouse_dx/dy. Without this a host
-+         * mouse at 1000 Hz gave Windows 98 1000 packets a second: while a
-+         * game kept the guest busy (Quake 3 at 1024x768) moves were lost
-+         * and the view jumped; at a steady 1000 Hz the guest crashed.
-+         * Button changes are sent at once, so no click gets merged away.
-+         * The rate is at least 200/s: Win98's QEMouse asks for 40, too few
-+         * for a 60 fps game (250/s was tested fine in that Quake 3 case).
-+         */
+-         * if not remote, send event. Multiple events are sent if
+-         * too big deltas
++         * A real mouse sends one packet per sample, at most mouse_sample_rate
++         * a second; movement in between adds up in mouse_dx/dy. Do the same:
++         * one packet at a time, and the next only once the guest has read it
++         * and a sample period has passed. Windows 98 keeps only the first one
++         * or two of several packets that are queued at once and drops the
++         * rest (fast moves turned Quake 3 by a fraction of what they should;
++         * slow ones were exact). Unlimited, a 1000 Hz host mouse also crashed
++         * the guest. Movement left over goes out from the timer, so it isn't
++         * held until the next host event. The rate is at least 200/s:
++         * Win98's QEMouse asks for 40, too few for a 60 fps game.
+          */
+-        while (ps2_mouse_send_packet(s)) {
+-            if (s->mouse_dx == 0 && s->mouse_dy == 0
+-                    && s->mouse_dz == 0 && s->mouse_dw == 0) {
+-                break;
++        PS2State *ps2 = PS2_DEVICE(s);
 +        int rate = MAX(s->mouse_sample_rate, 200);
 +        int64_t interval = NANOSECONDS_PER_SECOND / rate;
 +        int64_t now = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL);
++        bool moved = s->mouse_dx || s->mouse_dy || s->mouse_dz || s->mouse_dw;
++        bool clicked = (s->mouse_buttons | s->pressed_buttons) !=
++                       s->last_packet_buttons;
 +
-+        if (s->mouse_buttons == s->last_packet_buttons &&
-+            now - s->last_packet_ns < interval) {
-+            if (!timer_pending(s->rate_timer)) {
-+                timer_mod(s->rate_timer, s->last_packet_ns + interval);
-+            }
++        if (!moved && !clicked) {
 +            return;
 +        }
-+        timer_del(s->rate_timer);
-+        s->last_packet_ns = now;
-+        s->last_packet_buttons = s->mouse_buttons;
-+        /*
-          * if not remote, send event. Multiple events are sent if
-          * too big deltas
-          */
-@@ -1087,6 +1112,11 @@
++        if (now - s->last_packet_ns < interval) {
++            timer_mod(s->rate_timer, s->last_packet_ns + interval);
++            return;
++        }
++        if (ps2->queue.count) {
++            /* the guest is still reading the last packet: look again soon */
++            timer_mod(s->rate_timer, now + interval / 4);
++            return;
++        }
++        if (ps2_mouse_send_packet(s)) {
++            s->last_packet_ns = now;
++            /* more movement, or a release after a click: next sample */
++            if (s->mouse_dx || s->mouse_dy || s->mouse_dz || s->mouse_dw ||
++                s->mouse_buttons != s->last_packet_buttons) {
++                timer_mod(s->rate_timer, now + interval);
+             }
+         }
+     }
+@@ -1087,6 +1127,12 @@
      s->mouse_dz = 0;
      s->mouse_dw = 0;
      s->mouse_buttons = 0;
 +    s->last_packet_ns = 0;
 +    s->last_packet_buttons = 0;
++    s->pressed_buttons = 0;
 +    if (s->rate_timer) {
 +        timer_del(s->rate_timer);
 +    }
  }
  
  static const VMStateDescription vmstate_ps2_common = {
-@@ -1249,8 +1279,16 @@
+@@ -1249,8 +1295,16 @@
      .sync  = ps2_mouse_sync,
  };
  
@@ -711,7 +794,7 @@
  
 --- a/include/hw/input/ps2.h
 +++ b/include/hw/input/ps2.h
-@@ -92,6 +92,10 @@
+@@ -92,6 +92,11 @@
      int mouse_dz;
      int mouse_dw;
      uint8_t mouse_buttons;
@@ -719,6 +802,7 @@
 +    QEMUTimer *rate_timer;
 +    int64_t last_packet_ns;
 +    uint8_t last_packet_buttons;
++    uint8_t pressed_buttons;  /* pressed since the last packet */
  };
  
  #define TYPE_PS2_MOUSE_DEVICE "ps2-mouse"

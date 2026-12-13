@@ -1,0 +1,14 @@
+; E:\SETUP\PS2MOUSE.INF, run by E:\SETUP.BAT: Windows 98's own PS/2 mouse driver.
+; Through it DirectInput games get the mouse's raw movement. Windows Setup under QEMU
+; often leaves mouse=*vmd, which makes the PS/2 mouse fail with Code 8 (vmouse.vxd);
+; QEMouse (E:\QEMOUSE, only for MOUSE=abs) reports movement as the cursor's, with
+; Windows' acceleration and stopping at the screen edge, so fast turns were cut short.
+[Version]
+Signature="$CHICAGO$"
+
+[DefaultInstall]
+UpdateInis=PS2Mouse.SystemIni
+
+[PS2Mouse.SystemIni]
+%10%\system.ini,boot,"mouse.drv=*","mouse.drv=mouse.drv"
+%10%\system.ini,386Enh,"mouse=*","mouse=*vmouse, msmouse.vxd"

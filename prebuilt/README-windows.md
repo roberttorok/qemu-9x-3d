@@ -91,9 +91,7 @@ Shut down Windows 98 and copy the disk: `copy win98.qcow2 win98-clean.qcow2`.
    game's own DLLs are kept as `.sgb`).
 3. Start the game from its own folder or shortcut, and pick its 3dfx/Glide or OpenGL renderer.
 
-The mouse is captured on click (Ctrl+Alt+G releases it), which 3D shooters need. `set MOUSE=abs` before
-`vm.bat start` gives a free pointer instead, for the desktop and menu games. `vm.bat start game.iso fps_cap=0` removes
-the 60 fps limit.
+The mouse is captured on click (Ctrl+Alt+G releases it). `vm.bat start game.iso fps_cap=0` removes the 60 fps limit.
 
 Logs: `logs\qemu.log`, `logs\server.log`.
 

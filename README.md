@@ -129,8 +129,7 @@ Then shut down and back up the disk: `cp win98.qcow2 win98-clean.qcow2`.
    (its own DLLs are kept as `.sgb`).
 3. Start the game and pick its 3dfx/Glide or OpenGL renderer. Direct3D is not supported.
 
-The mouse is captured on click (Ctrl+Alt+G releases it), which 3D shooters need. `MOUSE=abs ./vm.sh start` gives a
-free pointer instead, for the desktop and menu games. `fps_cap=0` removes the 60 fps limit.
+The mouse is captured on click (Ctrl+Alt+G releases it). `fps_cap=0` removes the 60 fps limit.
 
 ## Built on
 

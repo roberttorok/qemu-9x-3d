@@ -21,8 +21,8 @@ copy E:\VMDISP\VMHAL486.DLL C:\WINDOWS\SYSTEM > NUL
 if not exist C:\WINDOWS\SYSTEM32\NUL md C:\WINDOWS\SYSTEM32
 if not exist C:\WINDOWS\SYSTEM32\DRIVERS\NUL md C:\WINDOWS\SYSTEM32\DRIVERS
 copy E:\SGL98.SYS C:\WINDOWS\SYSTEM32\DRIVERS > NUL
-echo Mouse driver (QEMouse) ...
-start /w rundll32 setupx.dll,InstallHinfSection DefaultInstall 128 E:\QEMOUSE\QEMOUSE.INF
+echo Mouse driver (Windows' own PS/2 driver) ...
+start /w rundll32 setupx.dll,InstallHinfSection DefaultInstall 128 E:\SETUP\PS2MOUSE.INF
 echo PCI bus, driver search path ...
 regedit /s E:\SETUP\SETUP98.REG
 echo.
